@@ -4398,28 +4398,33 @@ function speakFallback(text) {
   window.speechSynthesis.speak(utt);
 }
 
-async function speak(text) {
+function speak(text) {
+  if (!text) return;
   // Try Firebase Storage audio first
-  try {
-    const encoded = encodeURIComponent(text) + '.mp3';
-    const url = AUDIO_BASE_URL + encoded + '?alt=media';
-    if (!_audioCache[text]) {
-      const audio = new Audio(url);
-      await new Promise((resolve, reject) => {
-        audio.addEventListener('canplaythrough', resolve, { once: true });
-        audio.addEventListener('error', reject, { once: true });
-        audio.load();
-      });
-      _audioCache[text] = audio;
-    }
-    const audio = _audioCache[text];
-    audio.currentTime = 0;
-    audio.play();
+  const encoded = encodeURIComponent(text) + '.mp3';
+  const url = AUDIO_BASE_URL + encoded + '?alt=media';
+
+  // Use cached Audio element if available
+  if (_audioCache[text] === true) {
+    // known good — just play
+    const a = new Audio(url);
+    a.play().catch(() => speakFallback(text));
     return;
-  } catch(e) {
-    // Fall back to browser TTS
-    speakFallback(text);
   }
+  if (_audioCache[text] === false) {
+    // known missing — go straight to TTS
+    speakFallback(text);
+    return;
+  }
+
+  // First time — try fetching, fall back on error
+  const audio = new Audio(url);
+  audio.play().then(() => {
+    _audioCache[text] = true;
+  }).catch(() => {
+    _audioCache[text] = false;
+    speakFallback(text);
+  });
 }
 
 function renderQuiz(phrases) {
