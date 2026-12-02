@@ -4387,7 +4387,6 @@ function speak(text) {
     return (c >= 0xAC00 && c <= 0xD7A3) || ch === ' ';
   }).join('');
   if (!clean) return;
-  window.speechSynthesis.cancel();
   const utt  = new SpeechSynthesisUtterance(clean);
   utt.lang   = 'ko-KR';
   utt.rate   = 0.9;
