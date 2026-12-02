@@ -4400,27 +4400,23 @@ function speakFallback(text) {
 
 function speak(text) {
   if (!text) return;
-  // Try Firebase Storage audio first
   const encoded = encodeURIComponent(text) + '.mp3';
   const url = AUDIO_BASE_URL + encoded + '?alt=media';
 
-  // Use cached Audio element if available
-  if (_audioCache[text] === true) {
-    // known good — just play
-    const a = new Audio(url);
-    a.play().catch(() => speakFallback(text));
-    return;
-  }
   if (_audioCache[text] === false) {
-    // known missing — go straight to TTS
     speakFallback(text);
     return;
   }
 
-  // First time — try fetching, fall back on error
   const audio = new Audio(url);
   audio.play().then(() => {
     _audioCache[text] = true;
+    // When playback ends, release the audio element so iOS returns
+    // the audio session to Spotify
+    audio.addEventListener('ended', () => {
+      audio.src = '';
+      audio.load();
+    }, { once: true });
   }).catch(() => {
     _audioCache[text] = false;
     speakFallback(text);
