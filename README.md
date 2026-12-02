@@ -4379,9 +4379,11 @@ function submitDictForm() {
   }
 }
 
-function speak(text) {
+const AUDIO_BASE_URL = 'https://firebasestorage.googleapis.com/v0/b/my-korean-dictionary.firebasestorage.app/o/audio%2F';
+const _audioCache = {};
+
+function speakFallback(text) {
   if (!window.speechSynthesis) return;
-  // Strip punctuation chars before speaking
   const clean = [...text].filter(ch => {
     const c = ch.codePointAt(0);
     return (c >= 0xAC00 && c <= 0xD7A3) || ch === ' ';
@@ -4390,11 +4392,34 @@ function speak(text) {
   const utt  = new SpeechSynthesisUtterance(clean);
   utt.lang   = 'ko-KR';
   utt.rate   = 0.9;
-  // Prefer a Korean voice if available
   const voices = window.speechSynthesis.getVoices();
   const krVoice = voices.find(v => v.lang.startsWith('ko'));
   if (krVoice) utt.voice = krVoice;
   window.speechSynthesis.speak(utt);
+}
+
+async function speak(text) {
+  // Try Firebase Storage audio first
+  try {
+    const encoded = encodeURIComponent(text) + '.mp3';
+    const url = AUDIO_BASE_URL + encoded + '?alt=media';
+    if (!_audioCache[text]) {
+      const audio = new Audio(url);
+      await new Promise((resolve, reject) => {
+        audio.addEventListener('canplaythrough', resolve, { once: true });
+        audio.addEventListener('error', reject, { once: true });
+        audio.load();
+      });
+      _audioCache[text] = audio;
+    }
+    const audio = _audioCache[text];
+    audio.currentTime = 0;
+    audio.play();
+    return;
+  } catch(e) {
+    // Fall back to browser TTS
+    speakFallback(text);
+  }
 }
 
 function renderQuiz(phrases) {
